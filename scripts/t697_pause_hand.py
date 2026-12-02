@@ -60,7 +60,7 @@ def run_cell(cell: str) -> int:
     cfg = d.get("config") or {}
     run = d.get("run") or {}
     base = base_card_of(SYMBOL)
-    args = [sys.executable, "-X", "utf8", os.path.join(ROOT, "scripts", "kmk_launch.py"),
+    args = [sys.executable, "-X", "utf8", "-u", os.path.join(ROOT, "scripts", "kmk_launch.py"),
             "--host", "local", "--symbol", SYMBOL, "--base-card", base,
             "--from", str(run.get("date_from"))[:10], "--to", str(run.get("date_to"))[:10],
             "--steps", "champ", "--tps", "champ",
