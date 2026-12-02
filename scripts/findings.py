@@ -273,6 +273,25 @@ def check(text: str, root: str = ROOT, task_ids: set[str] | None = None,
         for p in [x.strip() for x in (h.get("ev") or "").split(",") if x.strip()]:
             if not os.path.exists(os.path.join(root, p)):
                 errors.append(f"{where}: ev={p} - файла нет (сверщик остановил бы коммит)")
+        # SOFT (the operator's lab-journal rule, 28.11): a finding whose setup cannot be
+        # reconstructed from the ev reports (no ПРОИСХОЖДЕНИЕ line) leaves the experiment-log
+        # section empty - warn, do not fail.
+        evs = [x.strip() for x in (h.get("ev") or "").split(",") if x.strip()]
+        origin = False
+        for p in evs:
+            path = os.path.join(root, p)
+            if not os.path.exists(path):
+                continue
+            try:
+                head = io.open(path, encoding="utf-8", errors="replace").read(4000)
+            except OSError:
+                continue
+            if "ПРОИСХОЖДЕНИЕ" in head:
+                origin = True
+                break
+        if evs and not origin:
+            print(f"  мягкое: {where}: постановка не восстановима (ни один ev без строки "
+                  "ПРОИСХОЖДЕНИЕ - раздел журнала экспериментов выйдет пустым)")
     # supersedes must point at a known id: a fresh one or one of the sealed archive (read-only lookup, T-497 day)
     known_archive: set[str] | None = archived
     for e in ents:

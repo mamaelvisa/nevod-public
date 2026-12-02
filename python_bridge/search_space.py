@@ -1143,6 +1143,24 @@ def _incompatibility_items(cfg: "SupervisorConfig") -> list[tuple[str, str]]:
         reasons.append((EA_LACKS_ENTIRELY,
             f"Окна тревоги избирательного риск-офф заданы (riskoff_windows, "
             f"{len(cfg.riskoff_windows)} шт.) - у Setka нет такого поведения (T-514)"))
+    # T-693 S3: the account-stress lot-slope switch is GLOBAL too - one reason.
+    if getattr(cfg, "account_dd_lot_stress_percent", 0.0) > 0:
+        reasons.append((EA_LACKS_ENTIRELY,
+            f"Стресс-наклон глубокого лота включён "
+            f"(account_dd_lot_stress_percent="
+            f"{getattr(cfg, 'account_dd_lot_stress_percent')}, "
+            f"account_dd_lot_stress_factor="
+            f"{getattr(cfg, 'account_dd_lot_stress_factor')}) - "
+            f"у Setka нет такого поведения (T-693 note_1129s3design)"))
+    # T-693 S3 take-side: the same class, one reason.
+    if getattr(cfg, "account_dd_take_stress_percent", 0.0) > 0:
+        reasons.append((EA_LACKS_ENTIRELY,
+            f"Стресс-наклон падающего тейка включён "
+            f"(account_dd_take_stress_percent="
+            f"{getattr(cfg, 'account_dd_take_stress_percent')}, "
+            f"account_dd_take_stress_factor="
+            f"{getattr(cfg, 'account_dd_take_stress_factor')}) - "
+            f"у Setka нет такого поведения (T-693 note_1130s3take)"))
     return reasons
 
 

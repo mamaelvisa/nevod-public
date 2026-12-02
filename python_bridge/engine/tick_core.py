@@ -736,6 +736,26 @@ class TickGridEngine:
             self.minlot_fallback_count += 1
         return self._normalize_lot(max(scaled, s.market_lot_min))
 
+    def _dd_stress_corr_mult(self) -> float:
+        """T-693 S3: the account-stress multiplier for the deep lot slope. Reads the
+        JOINT drawdown (the guard measure, the same source the account guards read -
+        written by the interleaved prelude on every visited tick; the per-side route
+        never writes it and refuses the lever). 1.0 = off/neutral, bit for bit."""
+        s = self.settings
+        if (s.dd_lot_stress_percent > 0
+                and self._account_dd_percent >= s.dd_lot_stress_percent):
+            return s.dd_lot_stress_factor
+        return 1.0
+
+    def _dd_take_stress_mult(self) -> float:
+        """T-693 S3 take-side: the account-stress multiplier for the falling take's corr
+        terms - the same gate shape as the lot-side one, on the quantization-free knob."""
+        s = self.settings
+        if (s.dd_take_stress_percent > 0
+                and self._account_dd_percent >= s.dd_take_stress_percent):
+            return s.dd_take_stress_factor
+        return 1.0
+
     def _lot_for_level(self, lvl: int, price: float | None = None,
                        gap_control: str | None = None) -> float:
         """calc_lot::get(). The cycle's base is knee 1's ACTUAL lot
@@ -757,7 +777,8 @@ class TickGridEngine:
             # (calc_lot.mqh:133-135): the lot stays at the base, verbatim
             lot = base
         else:
-            lot = base * tiers.lot_multiplier(self.settings, lvl)
+            lot = base * tiers.lot_multiplier(self.settings, lvl,
+                                              self._dd_stress_corr_mult())
         if self.settings.max_lot != 0.0:
             lot = min(lot, self.settings.max_lot * base)
         return self._normalize_lot(lot)
@@ -789,7 +810,7 @@ class TickGridEngine:
         first establish what the EA actually does at runtime there."""
         step = self._pips_to_price(tiers.grid_step_pips(self.settings, lvl))
         distance = (last_price - price) if self.is_buy else (price - last_price)
-        factor = tiers.lot_factor(self.settings, lvl)
+        factor = tiers.lot_factor(self.settings, lvl, self._dd_stress_corr_mult())
         if not self._is_gap(distance, step):
             return last_lot * factor
         gap_factor = factor * ((distance - step) / step) * self.settings.gap_lot_koef
@@ -883,7 +904,7 @@ class TickGridEngine:
         if self.settings.take_proffit_level_age_hours > 0.0:
             if not self._age_tier_active or not self.settings.take_proffit_level_age_tier:
                 return self.settings.take_proffit
-        return tiers.tp_pips(self.settings, order_count)
+        return tiers.tp_pips(self.settings, order_count, self._dd_take_stress_mult())
 
     def _static_tp_price(self, reference_price: float) -> float:
         """The tier-driven TP (calc_take_profit::get() using orders_count's
@@ -1359,8 +1380,14 @@ class TickGridEngine:
             return cached
 
         det = {} if _CANDLE_TRACE_PATH else None
+        # 27.11 fix (the fv hang, core-digger's verdict): the filter reads only the last n+1
+        # bars (candle.py: len + iloc[-shift], shift<=n) - the PREFIX copy iloc[:closed_count]
+        # was O(estimations x window) (46 993 evals x ~36.5e9 rows on the incident's cell) and
+        # the vol gate multiplies the evaluation frequency. The constant-size TAIL is bit-exact
+        # (the probe on the incident's own tape: 4985 = 4985 cycles).
         allowed, skip = candle.can_open_first_order(
-            self.first_order_bars.iloc[:closed_count], self.is_buy, self.settings, self.pip_size,
+            self.first_order_bars.iloc[max(0, closed_count - n - 1):closed_count],
+            self.is_buy, self.settings, self.pip_size,
             point_size=self.point_size, detail=det,
         )
         self._fo_filter_cache[closed_count] = allowed

@@ -395,6 +395,22 @@ class EngineSettings:
     take_proffit_level_age_hours: float = 0.0        # 0 = off
     take_proffit_level_age_tier: int = 0             # 0 = flat, 1 = tier when the gate fires
 
+    # --- T-693 note_1129s3design, THE S3 SKILL. NOT AN EA INPUT ---
+    # While the JOINT account drawdown (the guard measure, the same source the
+    # account guards read) >= dd_lot_stress_percent, multi_lots_level2_corr is
+    # multiplied by dd_lot_stress_factor - the deep knees shrink HARDER exactly
+    # when the account bleeds. percent <= 0 = off; factor 1.0 = neutral. The
+    # per-side route never evaluates the combined drawdown and REFUSES the lever
+    # (T-477's own mechanism), the static route switches it off outright.
+    dd_lot_stress_percent: float = 0.0
+    dd_lot_stress_factor: float = 1.0
+    # --- T-693 note_1130s3take, THE S3 TAKE-SIDE FORM. NOT AN EA INPUT ---
+    # The same account-stress gate on the TAKE side (the quantization-free knob):
+    # while the joint drawdown >= dd_take_stress_percent, the falling take's corr
+    # terms are multiplied by dd_take_stress_factor. percent <= 0 = off; 1.0 neutral.
+    dd_take_stress_percent: float = 0.0
+    dd_take_stress_factor: float = 1.0
+
     # --- T-351: PARTIAL exit from the basket. NOT AN EA INPUT ---
     # Same nevod-only class as everything above: the real Setka v1.43 closes
     # a side whole or not at all. This lever takes the n DEEPEST knees off at

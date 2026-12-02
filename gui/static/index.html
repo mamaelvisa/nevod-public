@@ -1,0 +1,919 @@
+<title>Невод — каркас интерфейса тестера</title>
+<style>
+  :root{
+    --bg:#E4E4E4; --panel:#FFFFFF; --panel-alt:#F2F2F2; --panel-head:#EFEFEF;
+    --border:#C6C6C6; --border-strong:#9A9A9A;
+    --text:#1A1A1A; --text-muted:#63666A;
+    --accent:#0A66C2; --accent-strong:#084E96; --accent-contrast:#FFFFFF;
+    --good:#0E7C3A; --bad:#C42B1C; --warn:#8A5A00; --locked:#9A9A9A;
+    --radius:3px;
+    --shadow: 1px 2px 4px rgba(0,0,0,.22);
+    --font-ui: "Segoe UI", "Tahoma", -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, "Consolas", "Cascadia Code", "SFMono-Regular", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#1B1B1B; --panel:#252526; --panel-alt:#2D2D2D; --panel-head:#333333;
+      --border:#454545; --border-strong:#5F5F5F;
+      --text:#E6E6E6; --text-muted:#9D9D9D;
+      --accent:#4DA3FF; --accent-strong:#7CBCFF; --accent-contrast:#0A1520;
+      --good:#4FBE72; --bad:#E36656; --warn:#D6A23C; --locked:#6E6E6E;
+      --shadow: 1px 2px 6px rgba(0,0,0,.5);
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#1B1B1B; --panel:#252526; --panel-alt:#2D2D2D; --panel-head:#333333;
+    --border:#454545; --border-strong:#5F5F5F;
+    --text:#E6E6E6; --text-muted:#9D9D9D;
+    --accent:#4DA3FF; --accent-strong:#7CBCFF; --accent-contrast:#0A1520;
+    --good:#4FBE72; --bad:#E36656; --warn:#D6A23C; --locked:#6E6E6E;
+    --shadow: 1px 2px 6px rgba(0,0,0,.5);
+  }
+  :root[data-theme="light"]{
+    --bg:#E4E4E4; --panel:#FFFFFF; --panel-alt:#F2F2F2; --panel-head:#EFEFEF;
+    --border:#C6C6C6; --border-strong:#9A9A9A;
+    --text:#1A1A1A; --text-muted:#63666A;
+    --accent:#0A66C2; --accent-strong:#084E96; --accent-contrast:#FFFFFF;
+    --good:#0E7C3A; --bad:#C42B1C; --warn:#8A5A00; --locked:#9A9A9A;
+    --shadow: 1px 2px 4px rgba(0,0,0,.22);
+  }
+
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:var(--font-ui); font-size:13px; line-height:1.4;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  h1,h2,h3{ text-wrap:balance; margin:0; }
+  ::selection{ background:var(--accent); color:var(--accent-contrast); }
+
+  /* ---------- taskbar ---------- */
+  .taskbar{
+    display:flex; align-items:center; gap:16px;
+    padding:8px 14px;
+    background:var(--panel-head);
+    border-bottom:1px solid var(--border-strong);
+  }
+  .brand{ display:flex; align-items:baseline; gap:9px; margin-right:auto; }
+  .brand .mark{
+    width:22px; height:22px; border-radius:0;
+    background:
+      repeating-linear-gradient(45deg, var(--accent) 0 2px, transparent 2px 6px),
+      repeating-linear-gradient(-45deg, var(--accent) 0 2px, transparent 2px 6px);
+    border:1px solid var(--border-strong);
+    flex:none;
+  }
+  .brand b{ font-size:13px; letter-spacing:0; font-weight:600; }
+  .brand span{ color:var(--text-muted); font-size:11px; }
+  .taskbar .hint{
+    color:var(--text-muted); font-size:11px; margin-right:14px;
+    display:none;
+  }
+  @media (min-width:1100px){ .taskbar .hint{ display:block; } }
+  .chips{ display:flex; gap:4px; flex-wrap:wrap; }
+  .chip{
+    display:flex; align-items:center; gap:0;
+    font-size:11.5px; color:var(--text-muted);
+    background:var(--panel-alt); border:1px solid var(--border);
+    padding:5px 10px; border-radius:var(--radius); cursor:pointer; white-space:nowrap;
+  }
+  .chip:hover{ color:var(--text); border-color:var(--accent); background:var(--panel); }
+  .chip.locked{ color:var(--locked); }
+  .chip-activity{
+    display:none; width:7px; height:7px; border-radius:50%; margin-right:6px; flex:none;
+    background:var(--good); animation:chip-pulse 1.4s ease-in-out infinite;
+  }
+  .chip.has-activity .chip-activity{ display:block; }
+  @keyframes chip-pulse{ 0%,100%{ opacity:1; } 50%{ opacity:.3; } }
+  @media (prefers-reduced-motion: reduce){ .chip-activity{ animation:none; opacity:.75; } }
+
+  /* ---------- desktop ---------- */
+  .desktop{
+    position:relative;
+    min-height:calc(100vh - 78px);
+    overflow:auto;
+  }
+  .desktop-inner{
+    position:relative;
+    width:2180px; height:1520px;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 28px 28px;
+    opacity:1;
+  }
+  .desktop-inner{ background-color:var(--bg); }
+  .desktop-inner > .win{ opacity:1; }
+
+  /* ---------- window chrome ---------- */
+  .win{
+    position:absolute;
+    display:flex; flex-direction:column;
+    background:var(--panel);
+    border:1px solid var(--border-strong);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    overflow:hidden;
+  }
+  .win.minimized{ height:auto !important; }
+  .win.minimized .win-body{ display:none; }
+  .win.closed{ display:none; }
+  .titlebar{
+    display:flex; align-items:center; gap:8px;
+    padding:7px 8px 7px 10px;
+    background:var(--panel-head);
+    border-bottom:1px solid var(--border-strong);
+    cursor:grab; user-select:none;
+    flex:none;
+  }
+  .titlebar:active{ cursor:grabbing; }
+  .titlebar .dot{ width:8px; height:8px; border-radius:50%; background:var(--border-strong); flex:none; }
+  .win.active .titlebar .dot{ background:var(--accent); }
+  .titlebar .ttl{ font-weight:600; font-size:12.5px; letter-spacing:0; margin-right:auto; }
+  .titlebar .ico{
+    width:20px; height:20px; border-radius:var(--radius); border:1px solid var(--border);
+    background:transparent; color:var(--text-muted); cursor:pointer;
+    font-size:13px; line-height:1;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .titlebar .ico:hover{ color:var(--text); border-color:var(--border-strong); background:var(--panel-alt); }
+  .titlebar .ico[data-action="close"]:hover{ color:#fff; border-color:var(--bad); background:var(--bad); }
+  .win.maximized .resize-handle{ display:none; }
+  .win-body{ padding:12px 14px 14px; overflow:auto; scrollbar-gutter:stable; }
+  .win.locked-win .win-body{ opacity:.5; filter:grayscale(.6); pointer-events:none; }
+
+  .badge{
+    display:inline-flex; align-items:center; gap:5px;
+    font-size:11px; font-weight:600; letter-spacing:0;
+    padding:2px 8px; border-radius:var(--radius); border:1px solid;
+  }
+  .badge.good{ background:color-mix(in srgb, var(--good) 14%, var(--panel)); color:var(--good); border-color:var(--good); }
+  .badge.bad{ background:color-mix(in srgb, var(--bad) 14%, var(--panel)); color:var(--bad); border-color:var(--bad); }
+  .badge.warn{ background:color-mix(in srgb, var(--warn) 16%, var(--panel)); color:var(--warn); border-color:var(--warn); }
+  .badge.phase2{ background:var(--panel-alt); color:var(--locked); border-color:var(--border-strong); }
+  .badge:not(.good):not(.bad):not(.warn):not(.phase2){ background:var(--panel-alt); color:var(--text-muted); border-color:var(--border); }
+
+  /* Корзины (2026-07-16): worst-leg row highlight, same visual language as
+     .badge.bad above - a tinted left border keeps the whole row scannable
+     without recoloring every cell. */
+  tr.worst-leg{ background:color-mix(in srgb, var(--bad) 8%, transparent); box-shadow:inset 3px 0 0 var(--bad); }
+  #basketList .setrow.selected{ background:color-mix(in srgb, var(--accent) 16%, var(--panel)); }
+  #basketList .setrow{ cursor:pointer; }
+
+  /* ---------- tabs ---------- */
+  .tabs{ display:flex; gap:0; border-bottom:1px solid var(--border-strong); margin-bottom:12px; }
+  .tab{
+    font-size:12.5px; font-weight:400; letter-spacing:0;
+    padding:6px 13px; color:var(--text-muted); cursor:pointer;
+    border:1px solid transparent; border-bottom:none; margin-bottom:-1px;
+  }
+  .tab:hover{ color:var(--text); background:var(--panel-alt); }
+  .tab.active{ color:var(--text); font-weight:600; background:var(--panel); border-color:var(--border-strong); border-top:2px solid var(--accent); }
+  .tabpane{ display:none; }
+  .tabpane.active{ display:block; }
+  /* Картотека's Список tab (2026-07-12): stretches .tablewrap to fill the
+     window's ACTUAL resized height instead of the fixed max-height:60vh
+     fallback every other .tablewrap gets - same flex-fill technique
+     already used by the Отчёт/Верификация windows' own win-body (search
+     "flex-direction:column; height:100%" inline styles below), scoped
+     here via data-pane so it doesn't touch any other tabbed window. */
+  /* :not(.minimized):not(.closed) - real bug (2026-07-12): this selector
+     and the base rule ".win.minimized .win-body{display:none}" (above)
+     have EQUAL specificity (3 class-level selectors each), and this one
+     comes LATER in the stylesheet, so display:flex silently won the
+     cascade over display:none whenever Картотека was minimized/closed -
+     the "свернуть" button visibly did nothing. Excluding those states
+     here means this rule simply stops matching instead of fighting the
+     base rule for the same window. */
+  .win[data-title="Картотека"]:not(.minimized):not(.closed) > .win-body{ display:flex; flex-direction:column; height:100%; }
+  .win[data-title="Картотека"] .tabpane.active[data-pane="cat-list"]{
+    display:flex; flex-direction:column; flex:1; min-height:0;
+  }
+  .win[data-title="Картотека"] .tabpane.active[data-pane="cat-list"] .tablewrap{
+    flex:1; min-height:0; max-height:none;
+  }
+
+  /* ---------- form bits ---------- */
+  .field{ display:flex; flex-direction:column; gap:3px; }
+  .field label{ font-size:11px; color:var(--text-muted); }
+  .field input, .field select{
+    font-family:var(--font-ui); font-size:12.5px; color:var(--text);
+    background:var(--panel); border:1px solid var(--border-strong); border-radius:var(--radius);
+    padding:5px 7px;
+  }
+  .field input:focus, .field select:focus, button:focus-visible, .chip:focus-visible{
+    outline:2px solid var(--accent); outline-offset:1px;
+  }
+  .row{ display:flex; gap:8px; flex-wrap:wrap; }
+  .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .check{ display:flex; align-items:center; gap:6px; font-size:12.5px; }
+  .check input{ accent-color:var(--accent); width:13px; height:13px; }
+  .lockednote{ font-size:11px; color:var(--text-muted); }
+
+  .btn{
+    font-family:var(--font-ui); font-size:12px; font-weight:400; letter-spacing:0;
+    padding:6px 12px; border-radius:var(--radius); cursor:pointer;
+    border:1px solid var(--border-strong); background:var(--panel-alt); color:var(--text);
+  }
+  .btn:hover{ border-color:var(--border-strong); background:var(--panel); box-shadow:inset 0 0 0 1px var(--border-strong); }
+  .btn:active{ background:var(--border); }
+  .btn.primary{ background:var(--accent); border-color:var(--accent); color:var(--accent-contrast); font-weight:600; }
+  .btn.primary:hover{ background:var(--accent-strong); border-color:var(--accent-strong); color:var(--accent-contrast); }
+  /* 2026-07-15, user request: community-set notes' 📝 button in green
+     (var(--good), same token the "good"-state badges already use - stays
+     correct in both light/dark themes for free) instead of the ordinary
+     note highlight's --accent, so they're visually distinct at a glance. */
+  .btn.community-note{ background:color-mix(in srgb, var(--good) 22%, var(--panel-alt)); border-color:var(--good); color:var(--good); font-weight:600; }
+  .btn.community-note:hover{ background:var(--good); color:var(--panel); }
+  .btn.ghost{ background:transparent; }
+  .btn.sm{ padding:3px 9px; font-size:11px; }
+  .btn:disabled{ opacity:.4; cursor:not-allowed; }
+  .btn:disabled:hover{ background:var(--panel-alt); color:var(--text); border-color:var(--border-strong); box-shadow:none; }
+
+  .renamable{ }
+  .renamable:hover{ }
+  a.renamable{ border-bottom:1px solid var(--border-strong); padding-bottom:1px; }
+  a.renamable:hover{ color:var(--accent); border-color:var(--accent); }
+  .renamable[contenteditable="true"]{ outline:1px solid var(--accent); background:var(--panel); color:var(--text); padding:0 2px; }
+
+  table{ width:100%; border-collapse:collapse; font-size:12px; }
+  thead th{
+    text-align:left;
+    font-size:11px;
+    color:var(--text-muted); padding:6px 8px; background:var(--panel-head);
+    border-bottom:1px solid var(--border-strong); border-top:1px solid var(--border-strong);
+    font-weight:600; white-space:nowrap;
+    /* Pinned column headers (2026-07-12: "при пролистывании заголовки
+       столбцов убегают за границы экрана, закрепи") - a no-op outside a
+       scrolling ancestor, so safe to apply to every table's thead
+       universally, not just Картотека's. z-index keeps it above tbody
+       rows sliding underneath as the body scrolls past. */
+    position:sticky; top:0; z-index:2;
+  }
+  tbody td{ padding:6px 8px; border-bottom:1px solid var(--border); vertical-align:middle; white-space:nowrap; }
+  tbody tr:nth-child(even){ background:var(--panel-alt); }
+  tbody tr:hover{ background:color-mix(in srgb, var(--accent) 12%, var(--panel)); }
+  .num{ font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
+  .pos{ color:var(--good); } .neg{ color:var(--bad); }
+  .muted{ color:var(--text-muted); }
+  /* .tablewrap is the ONE 2D-scrolling viewport for a table (2026-07-12,
+     two rounds of fixes):
+     1. overflow:auto (both axes, not just overflow-x) - overflow-x:auto
+        alone left the horizontal scrollbar sitting at the bottom of the
+        FULL, un-scrolled table content (thousands of rows tall), so
+        reaching it meant scrolling all the way down first ("прокрутка
+        есть, но не влазит... прицепи и к верху, и к низу"). A bounded
+        max-height (below) turns .tablewrap itself into the scrolling
+        box, so its native horizontal scrollbar sits at the bottom of the
+        VISIBLE viewport - reachable at any scroll position - and thead's
+        position:sticky above pins the header to its top edge the same way.
+     2. max-height caps it to a reasonable viewport-relative size by
+        default; Картотека's own win-body/tabpane (see [data-pane="cat-list"]
+        below) additionally stretch it to fill the actual window height
+        when the window is resized, via flexbox rather than a fixed number.
+     table{width:100%} alone (old behavior) squeezed columns to fit
+     instead of growing past the wrapper - width:max-content lets the
+     table size to its own (nowrap) content; min-width:100% keeps it
+     filling the wrapper when content is narrower than the window. */
+  .tablewrap{ overflow:auto; border:1px solid var(--border-strong); border-radius:var(--radius); max-height:60vh; }
+  .tablewrap table{ width:max-content; min-width:100%; }
+
+  .actions-cell{ display:flex; gap:3px; flex-wrap:nowrap; }
+
+  .heatmap{ display:grid; grid-template-columns:repeat(9,1fr); gap:1px; background:var(--border-strong); border:1px solid var(--border-strong); }
+  .heatmap div{ aspect-ratio:1; border-radius:0; }
+
+  .sparkline{ display:block; width:100%; height:56px; }
+
+  .notice{
+    display:flex; gap:9px; align-items:flex-start;
+    background:var(--panel-alt);
+    border:1px solid var(--border);
+    border-left:3px solid var(--warn);
+    color:var(--text); border-radius:var(--radius); padding:9px 11px; font-size:12px;
+  }
+  .notice b{ color:var(--warn); }
+
+  .metrics{ display:grid; grid-template-columns:repeat(4,1fr); gap:1px; margin:12px 0; background:var(--border-strong); border:1px solid var(--border-strong); border-radius:var(--radius); overflow:hidden; }
+  .metric{ background:var(--panel); padding:8px 9px; }
+  .metric .k{ font-size:11px; color:var(--text-muted); }
+  .metric .v{ font-family:var(--font-mono); font-size:16px; font-weight:600; font-variant-numeric:tabular-nums; margin-top:2px; }
+
+  .setlist{ display:flex; flex-direction:column; gap:0; border:1px solid var(--border-strong); border-radius:var(--radius); overflow:hidden; }
+  .setrow{ display:flex; align-items:center; gap:8px; padding:6px 8px; border-bottom:1px solid var(--border); background:var(--panel); }
+  .setrow:last-child{ border-bottom:none; }
+  .setrow:nth-child(even){ background:var(--panel-alt); }
+  .setrow .name{ font-family:var(--font-mono); font-size:12px; flex:1; }
+
+  /* ---------- topbar + menubar ---------- */
+  .topbar-wrap{ position:sticky; top:0; z-index:5000; }
+  .menubar{
+    display:flex; align-items:center; gap:0; padding:0 8px;
+    background:var(--panel); border-bottom:1px solid var(--border-strong);
+    font-size:12.5px;
+  }
+  .menu{ position:relative; }
+  .menu-label{
+    font-family:var(--font-ui); font-size:12.5px; color:var(--text);
+    background:transparent; border:none; padding:6px 11px; cursor:pointer;
+  }
+  .menu-label:hover, .menu.open .menu-label{ background:var(--accent); color:var(--accent-contrast); }
+  .menu-drop{
+    display:none; position:absolute; left:0; top:100%; min-width:250px;
+    background:var(--panel); border:1px solid var(--border-strong); box-shadow:var(--shadow);
+    padding:4px 0; z-index:4950;
+  }
+  .menu.open .menu-drop{ display:block; }
+  .menu-item{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    width:100%; text-align:left; font-family:var(--font-ui); font-size:12.5px; color:var(--text);
+    background:transparent; border:none; padding:6px 16px; cursor:pointer;
+  }
+  .menu-item:hover:not(:disabled){ background:var(--accent); color:var(--accent-contrast); }
+  .menu-item:disabled{ color:var(--locked); cursor:default; }
+  .menu-item .menu-hint{ font-size:10.5px; color:var(--locked); }
+  .menu-item:hover:not(:disabled) .menu-hint{ color:var(--accent-contrast); opacity:.75; }
+  .menu-item .chk{ width:14px; display:inline-block; }
+  .menu-sep{ height:1px; background:var(--border); margin:4px 0; }
+
+  /* ---------- modal (chart zoom, parameter picker) ---------- */
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9000;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .modal-box{
+    background:var(--panel); border:1px solid var(--border-strong); border-radius:var(--radius);
+    box-shadow:var(--shadow); display:flex; flex-direction:column; overflow:hidden;
+    width:min(1100px, 92vw); height:min(720px, 88vh);
+  }
+  .modal-titlebar{
+    display:flex; align-items:center; gap:8px; padding:8px 10px;
+    background:var(--panel-head); border-bottom:1px solid var(--border-strong); flex:none;
+  }
+  .modal-titlebar .ttl{ font-weight:600; font-size:12.5px; margin-right:auto; }
+  .modal-body{ flex:1; overflow:auto; padding:12px 14px; min-height:0; }
+
+  /* ---------- card drawer (Картотека detail panel) ---------- */
+  .card-drawer{
+    position:fixed; display:none; flex-direction:column;
+    background:var(--panel); border:1px solid var(--border-strong); border-radius:var(--radius);
+    box-shadow:var(--shadow); overflow:hidden; z-index:4000;
+  }
+  .card-drawer.open{ display:flex; }
+  .card-drawer .drawer-head{
+    display:flex; align-items:center; gap:8px; padding:8px 10px;
+    background:var(--panel-head); border-bottom:1px solid var(--border-strong); flex:none;
+  }
+  .card-drawer .drawer-head .ttl{ font-weight:600; font-size:12.5px; margin-right:auto; }
+  .card-drawer .drawer-body{ flex:1; overflow-y:auto; padding:10px 12px; }
+  .kv{ display:grid; grid-template-columns:auto 1fr; gap:4px 10px; font-size:12px; margin-bottom:14px; }
+  .kv .k{ color:var(--text-muted); }
+  .kv .v{ font-family:var(--font-mono); word-break:break-all; }
+  .kv .v.prose{ font-family:var(--font-ui); word-break:normal; }
+  .card-drawer .drawer-actions{ display:flex; flex-direction:column; gap:6px; padding:10px 12px; border-top:1px solid var(--border); flex:none; }
+
+  /* ---------- chart ---------- */
+  .chart-toolbar{ align-items:center; gap:12px; font-size:11px; }
+  .chart-canvas-wrap{ flex:1; min-height:120px; position:relative; }
+  .chart-canvas-wrap canvas{ width:100%; height:100%; display:block; cursor:crosshair; }
+
+  /* ---------- resize handle + snap ---------- */
+  .resize-handle{
+    position:absolute; right:0; bottom:0; width:15px; height:15px; cursor:nwse-resize; z-index:2;
+    background:
+      linear-gradient(135deg, transparent 0 38%, var(--border-strong) 38% 46%, transparent 46% 58%, var(--border-strong) 58% 66%, transparent 66% 78%, var(--border-strong) 78% 86%, transparent 86%);
+  }
+  .win.minimized .resize-handle{ display:none; }
+
+  /* ---------- sortable table headers ---------- */
+  thead th.sortable{ cursor:pointer; user-select:none; }
+  thead th.sortable:hover{ color:var(--text); background:color-mix(in srgb, var(--accent) 10%, var(--panel-head)); }
+  .sort-arrow{ font-size:9px; color:var(--accent); margin-left:3px; }
+</style>
+
+<div class="topbar-wrap">
+  <div class="taskbar">
+    <div class="brand">
+      <div class="mark" aria-hidden="true"></div>
+      <b>НЕВОД</b><span>пробный GUI · подключен к реальным данным</span>
+    </div>
+    <div class="field" style="margin-right:10px;">
+      <select id="catalogPicker" style="font-size:11.5px; padding:5px 7px; background:var(--panel-alt); border:1px solid var(--border-strong); border-radius:var(--radius); color:var(--text);"></select>
+    </div>
+    <span id="connStatus" class="badge">подключение…</span>
+    <span id="mt5Status" class="badge" title="статус подключения к MetaTrader 5">MT5: …</span>
+    <div class="hint">окна тащатся за заголовок и «клеятся» друг к другу · тянуть за уголок — размер · заголовки колонок — сортировка</div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="menubar" id="menubar">
+    <div class="menu" data-menu="file">
+      <button class="menu-label" type="button">Файл</button>
+      <div class="menu-drop">
+        <button class="menu-item" type="button" data-cmd="save-layout">Сохранить расположение окон</button>
+        <button class="menu-item" type="button" data-cmd="export-layout">Экспортировать конфигурацию…</button>
+        <button class="menu-item" type="button" data-cmd="import-layout">Импортировать конфигурацию…</button>
+        <div class="menu-sep"></div>
+        <button class="menu-item" type="button" id="profilesMenuItem" data-cmd="profiles">Профили<span class="menu-hint">▸</span></button>
+        <div class="menu-sep"></div>
+        <button class="menu-item" type="button" data-cmd="reload-catalogs">Обновить список каталогов</button>
+        <div class="menu-sep"></div>
+        <button class="menu-item" type="button" id="mt5PocketMenuItem" data-cmd="mt5-pocket-connect">Подключить встроенный MetaTrader 5…</button>
+        <div class="menu-sep"></div>
+        <button class="menu-item" type="button" id="dbModeMt5OnlyItem" data-cmd="db-mode-mt5-only" title="Скрывает карточки с Nevod-only полями (ADX-гейт/пробный режим), которых нет в реальном .set-файле">Только MT5-совместимость</button>
+        <button class="menu-item" type="button" id="dbModeMt5NevodItem" data-cmd="db-mode-mt5-nevod" title="Показывает все карточки, включая расширения Nevod без прямого аналога в MT5">MT5/Nevod (все карточки)</button>
+      </div>
+    </div>
+    <div class="menu" data-menu="edit">
+      <button class="menu-label" type="button">Правка</button>
+      <div class="menu-drop">
+        <button class="menu-item" type="button" disabled>Найти карточку…<span class="menu-hint">скоро</span></button>
+        <button class="menu-item" type="button" disabled>Настройки…<span class="menu-hint">скоро</span></button>
+      </div>
+    </div>
+    <div class="menu" data-menu="view">
+      <button class="menu-label" type="button">Вид</button>
+      <div class="menu-drop" id="viewMenuDrop"></div>
+    </div>
+    <div class="menu" data-menu="options">
+      <button class="menu-label" type="button">Параметры</button>
+      <div class="menu-drop">
+        <button class="menu-item" type="button" data-cmd="automation-settings">Настройки автоматизации…</button>
+      </div>
+    </div>
+    <div class="menu" data-menu="insert">
+      <button class="menu-label" type="button">Вставка</button>
+      <div class="menu-drop">
+        <button class="menu-item" type="button" data-cmd="new-scenario">Новый сценарий</button>
+        <button class="menu-item" type="button" data-cmd="new-note">Новая заметка</button>
+        <button class="menu-item" type="button" disabled>Новая гипотеза<span class="menu-hint">скоро</span></button>
+      </div>
+    </div>
+    <div class="menu" data-menu="window">
+      <button class="menu-label" type="button">Окно</button>
+      <div class="menu-drop">
+        <button class="menu-item" type="button" data-cmd="cascade">Каскадом</button>
+        <button class="menu-item" type="button" data-cmd="tile">Мозаикой</button>
+        <div class="menu-sep"></div>
+        <button class="menu-item" type="button" data-cmd="reset-layout">Восстановить исходное расположение</button>
+      </div>
+    </div>
+    <div class="menu" data-menu="help">
+      <button class="menu-label" type="button">Справка</button>
+      <div class="menu-drop">
+        <button class="menu-item" type="button" data-cmd="about">О программе</button>
+        <button class="menu-item" type="button" data-cmd="glossary">Глоссарий (что где работает)</button>
+        <button class="menu-item" type="button" disabled>Документация (LAB_MANUAL)<span class="menu-hint">скоро</span></button>
+      </div>
+    </div>
+  </div>
+</div>
+<input type="file" id="importLayoutInput" accept="application/json" style="display:none;">
+
+<div class="card-drawer" id="cardDrawer">
+  <div class="drawer-head">
+    <span class="ttl" id="cardDrawerTitle">Карточка</span>
+    <button class="ico" id="cardDrawerClose" title="Закрыть">✕</button>
+  </div>
+  <div class="drawer-body" id="cardDrawerBody"></div>
+  <div class="drawer-actions">
+    <button class="btn sm" id="drawerExportSetBtn">Экспорт в Setka (.set)</button>
+    <div class="lockednote" id="drawerSetIncompatNote" style="display:none;"></div>
+    <button class="btn sm" id="drawerExportNevodBtn">Экспорт в файл настроек Nevod</button>
+    <button class="btn sm" id="drawerOpenHtmlBtn">Открыть как HTML в новой вкладке</button>
+  </div>
+</div>
+
+<div class="desktop" id="desktop">
+  <div class="desktop-inner" id="desktopInner">
+
+    <!-- 1. CATALOG -->
+    <section class="win" data-title="Картотека" style="left:24px; top:24px; width:760px; height:520px; min-width:480px; min-height:300px;">
+      <div class="titlebar">
+        <span class="dot"></span><span class="ttl">Картотека</span>
+        <button class="ico" data-action="min" title="Свернуть">–</button>
+        <button class="ico" data-action="max" title="Развернуть">□</button>
+        <button class="ico" data-action="close" title="Закрыть">✕</button>
+      </div>
+      <div class="win-body">
+        <div class="tabs">
+          <div class="tab active" data-tab="cat-list">Список</div>
+          <div class="tab" data-tab="cat-filter">Фильтры</div>
+        </div>
+        <div class="tabpane active" data-pane="cat-list">
+          <div class="lockednote" style="margin-bottom:6px;">правый клик по заголовку — колонки · правый клик по списку — фильтры/пороги</div>
+          <div class="row" style="margin-bottom:6px; gap:8px; align-items:center;">
+            <button class="btn sm" id="completeAllVisibleBtn" type="button"
+              title="Ставит в очередь недостающие эталонные проходы (M1: безлимитный баланс / без копилки / с копилкой) для каждой отображаемой карточки - пропускает уже завершённые и уже стоящие в очереди/выполняющиеся">
+              Привести все отображаемые карточки к эталону
+            </button>
+            <span class="muted" id="completeAllVisibleStatus" style="font-size:11px;"></span>
+          </div>
+          <div class="row" style="margin-bottom:6px; gap:8px; align-items:center;">
+            <button class="btn sm primary" id="createBasketBtn" type="button" disabled
+              title="Отметьте карточки галочками слева, затем нажмите — запросит название и создаст корзину (окно «Корзины»)">
+              + Создать корзину из отмеченных
+            </button>
+            <span class="muted" id="createBasketStatus" style="font-size:11px;"></span>
+          </div>
+          <div class="tablewrap">
+          <table id="catalogTable">
+            <thead id="catalogTableHead"></thead>
+            <tbody id="catalogTableBody">
+              <tr><td class="muted">загрузка…</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </div>
+        <div class="tabpane" data-pane="cat-filter">
+          <div class="row">
+            <div class="field"><label>Брокер</label>
+              <div class="row" style="gap:6px;">
+                <select id="filterBroker" style="min-width:180px;"><option value="">Все брокеры</option></select>
+                <button class="btn sm" id="detectBrokerBtn" type="button" title="Подключиться к запущенному MT5-терминалу">Определить вашего брокера</button>
+              </div>
+              <span class="muted" id="detectBrokerStatus" style="font-size:11px;"></span>
+            </div>
+            <div class="field"><label>С даты</label><input type="date" id="filterFrom" value="2025-01-01"></div>
+            <div class="field"><label>По дату</label><input type="date" id="filterTo" value="2025-06-01"></div>
+          </div>
+          <div style="margin-top:12px; font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.03em;">Тикеры</div>
+          <div id="filterSymbolRows" style="margin-top:6px; display:flex; flex-direction:column; gap:6px;"></div>
+          <div class="row" style="margin-top:8px; align-items:center; gap:10px;">
+            <button class="btn sm" id="addTickerBtn" type="button">+ Добавить тикер</button>
+            <span id="symbolAvailCount" class="muted" style="font-size:11.5px;"></span>
+          </div>
+          <div style="margin-top:12px;"><button class="btn primary" id="applyFilterBtn">Применить</button></div>
+          <div id="filterStatus" class="muted" style="margin-top:8px; font-size:11.5px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. LAUNCH -->
+    <section class="win" data-title="Тестер стратегий" style="left:810px; top:24px; width:640px; height:620px; min-width:480px; min-height:380px;">
+      <div class="titlebar">
+        <span class="dot"></span><span class="ttl">Тестер стратегий</span>
+        <button class="ico" data-action="min" title="Свернуть">–</button>
+        <button class="ico" data-action="max" title="Развернуть">□</button>
+        <button class="ico" data-action="close" title="Закрыть">✕</button>
+      </div>
+      <div class="win-body">
+        <div class="tabs">
+          <div class="tab active" data-tab="run-base">Основное</div>
+          <div class="tab" data-tab="run-real">Реализм</div>
+          <div class="tab" data-tab="run-crit">Критерии</div>
+          <div class="tab" data-tab="run-monitor">Мониторинг</div>
+        </div>
+
+        <div class="tabpane active" data-pane="run-base">
+          <div class="grid2">
+            <div class="field"><label>Тикер</label><select id="launchSymbol"><option>EURUSD</option><option>XAUUSD</option><option>GBPUSD</option></select></div>
+            <div class="field"><label>Число прогонов</label><input id="launchNTrials" value="60"></div>
+            <div class="field"><label>С даты</label><input type="date" id="launchFrom" value="2025-01-01"></div>
+            <div class="field"><label>По дату</label><input type="date" id="launchTo" value="2025-06-01"></div>
+            <div class="field"><label>Приоритет</label>
+              <select id="launchPriority">
+                <option value="-5">Низкий</option>
+                <option value="0" selected>Обычный</option>
+                <option value="5">Высокий</option>
+                <option value="10">Высший</option>
+              </select>
+            </div>
+            <div class="field"><label>Депозит, $</label><input id="launchDeposit" value="10000"></div>
+            <div class="field"><label>Плечо</label>
+              <select id="launchLeverage">
+                <option value="100">1:100</option>
+                <option value="200">1:200</option>
+                <option value="500" selected>1:500</option>
+                <option value="1000">1:1000</option>
+              </select>
+            </div>
+          </div>
+          <label class="check" style="margin-top:8px;" title="Безлимитный депозит: огромный баланс + пропуск маржинального пре-фильтра — маржа и стоп-аут не связывают. ДРУГОЙ режим (сырое поведение стратегии без ликвидации), несопоставим с реальным счётом."><input type="checkbox" id="launchUnlimitedDeposit">Безлимитный депозит<span class="muted" style="margin-left:4px;">(маржа/стоп-аут не действуют)</span></label>
+          <div class="lockednote" style="margin-top:6px;">своп+комиссия+стоп-аут — стандарт рецепта; плечо 1:500 — требование автора (дефолт)</div>
+          <label class="check" style="margin-top:10px;" title="Результаты по умолчанию НЕ попадают в общую картотеку — только те, что окажутся red ocean (recF≤0), публикуются сразу как ценные негативные данные. Остальные копятся в Информере, пока вы их не «доделаете и отправите».">
+            <input type="checkbox" id="launchPersonal">Личный прогон (не кампания)
+          </label>
+          <label class="check" style="margin-top:10px;"><input type="checkbox" id="mt5OnlyFilter" disabled>только MT5-совместимые стратегии<span class="muted" style="margin-left:4px;">(скоро — метка совместимости ещё не считается)</span></label>
+          <label class="check" style="margin-top:10px;" title="После быстрой кампании автоматически поставить прогон отобранных на МЕДЛЕННОМ движке: топ-N по equity RecF (или весь фронт Парето при многокритериальной оптимизации). Даёт карточки python_slow с графиком и сделками."><input type="checkbox" id="launchAutoSlow">Авто fast→slow, топ<input type="number" id="launchAutoSlowN" value="10" min="1" style="width:46px; margin-left:6px;"></label>
+          <div style="margin-top:12px; font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.03em;">Параметры оптимизации</div>
+          <div class="row" style="margin-top:6px; align-items:center; gap:10px;">
+            <button class="btn sm" id="openParamPickerBtn" type="button">Выбрать параметры…</button>
+            <span class="muted" id="paramPickerSummary" style="font-size:11.5px;"></span>
+          </div>
+        </div>
+
+        <div class="tabpane" data-pane="run-real">
+          <div class="row" style="flex-direction:column; gap:9px; align-items:flex-start;">
+            <label class="check"><input type="checkbox" id="launchPiggyBank" checked>Копилка</label>
+            <label class="check" title="worst-case стресс исполнения: на каждом торгуемом тике спред поднимается ровно до потолка MaxSpread из сета (узкий спред не ловим, всегда платим максимум терпимого); тики шире потолка не трогаются — их режет фильтр. Нужен заданный MaxSpread в сете."><input type="checkbox" id="launchForceMaxSpread">Всегда max spread<span class="muted" style="margin-left:4px;">(worst-case стресс)</span></label>
+            <label class="check" title="Жёсткий спред (#18): добавить N синтетических пипсов к реальному спреду каждого тика (python-only стресс). 0 = выкл. Комбинируется с 'Всегда max spread' как max(real+N, MaxSpread)."><span>Синт. спред (жёсткий), +пипсов</span><input type="number" id="launchSpreadPad" value="0" min="0" step="0.1" style="width:64px; margin-left:8px;"></label>
+            <label class="check" title="Отключить прунер (cfg.validate — валидация полей EA, напр. mult_stop ≤ max_open_orders): гнать ВСЕ сэмплированные конфиги, даже недостижимые. Расточительно, но полезно для разведки. Фильтр депозита (Модель) при этом остаётся."><input type="checkbox" id="launchSkipValidate">Отключить прунер (валидацию)<span class="muted" style="margin-left:4px;">(гнать все конфиги)</span></label>
+            <label class="check"><input type="checkbox" disabled>Walk-forward (IS/OOS)<span class="muted" style="margin-left:4px;">(план — out-of-sample валидация)</span></label>
+          </div>
+        </div>
+
+        <div class="tabpane" data-pane="run-crit">
+          <div class="lockednote" style="margin-bottom:8px;">поиск по нескольким критериям сразу (Парето, NSGA-II) вместо одной сводной формулы. Выбери <b>2–4</b> цели. &lt;2 = обычная одноцелевая (equity RecF). Для внятного фронта увеличь «Число прогонов».</div>
+          <div class="row" style="flex-direction:column; gap:6px; align-items:flex-start;">
+            <label class="check"><input type="checkbox" class="pareto-obj" data-objective="equity_recovery_factor">Recovery Factor (эквити) ↑</label>
+            <label class="check"><input type="checkbox" class="pareto-obj" data-objective="net_profit">Прибыль ↑</label>
+            <label class="check"><input type="checkbox" class="pareto-obj" data-objective="equity_max_drawdown">Просадка (эквити) ↓</label>
+            <label class="check"><input type="checkbox" class="pareto-obj" data-objective="profit_factor">Profit Factor ↑</label>
+            <label class="check"><input type="checkbox" class="pareto-obj" data-objective="sharpe_ratio">Sharpe ↑</label>
+            <label class="check"><input type="checkbox" class="pareto-obj" data-objective="seismo_score">Seismo ↑</label>
+          </div>
+          <div class="num muted" id="paretoHint" style="font-size:11px; margin-top:8px;">выбрано 0 целей — одноцелевая оптимизация</div>
+        </div>
+
+        <div class="tabpane" data-pane="run-monitor">
+          <div class="row" style="margin-bottom:8px; gap:8px; align-items:center;">
+            <label class="muted" style="font-size:11px;">Кампания</label>
+            <select id="monitorCampaign" style="flex:1; font-family:var(--font-ui); font-size:12px; background:var(--panel); border:1px solid var(--border-strong); border-radius:var(--radius); padding:4px 6px; color:var(--text);"></select>
+          </div>
+          <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+            <span class="badge" id="monitorStatusBadge">нет активного прогона</span>
+            <span class="num muted" id="monitorProgress"></span>
+          </div>
+          <div id="monitorProgressBar" title="Прогресс кампании: зелёное — посчитанные пробы, серое — отсев Моделью (депозит), оранжевое — отсев валидатором, красное — упавшие" style="display:none; position:relative; width:100%; height:16px; margin-bottom:8px; border:1px solid var(--border-strong); border-radius:var(--radius); overflow:hidden; background:var(--panel);">
+            <div id="mpbComplete" style="position:absolute; left:0; top:0; height:100%; background:rgba(80,180,90,0.75); width:0;"></div>
+            <div id="mpbModel" style="position:absolute; top:0; height:100%; background:rgba(140,140,140,0.55); width:0;"></div>
+            <div id="mpbValidate" style="position:absolute; top:0; height:100%; background:rgba(220,160,40,0.6); width:0;"></div>
+            <div id="mpbFailed" style="position:absolute; top:0; height:100%; background:rgba(210,70,60,0.75); width:0;"></div>
+            <div id="mpbText" class="num" style="position:relative; z-index:2; text-align:center; font-size:11px; line-height:16px; color:var(--text);"></div>
+          </div>
+          <div class="num muted" id="monitorCoverage" style="font-size:11px; margin-bottom:6px;"></div>
+          <div class="row" style="gap:8px; align-items:center; margin-bottom:6px;" title="Прогнать отобранных кандидатов на МЕДЛЕННОМ движке (в пул, многопоточно): топ-N по equity RecF или весь фронт Парето. Результат — карточки python_slow с графиком и сделками в «Отчёте».">
+            <span class="muted" style="font-size:11px;">Fast→slow (медленный движок):</span>
+            <input type="number" id="slowTopN" value="10" min="1" style="width:52px;">
+            <button class="btn sm" id="slowRunTop" type="button">Топ-N</button>
+            <button class="btn sm" id="slowRunPareto" type="button">Фронт Парето</button>
+            <button class="btn sm" id="slowRunSelected" type="button" title="Прогнать отмеченные галочками трайлы на медленном движке">Отмеченные</button>
+            <span class="muted num" id="slowRunStatus" style="font-size:11px;"></span>
+          </div>
+          <div id="slowMonitorWrap" style="display:none; margin-bottom:8px;">
+            <div class="row" style="justify-content:space-between; margin-bottom:4px;">
+              <span class="badge" id="slowMonitorBadge"></span>
+              <span class="num muted" id="slowMonitorText" style="font-size:11px;"></span>
+            </div>
+            <div id="slowProgressBar" title="Прогресс медленного движка: зелёное — готовые кандидаты, красное — ошибки" style="position:relative; width:100%; height:12px; border:1px solid var(--border-strong); border-radius:var(--radius); overflow:hidden; background:var(--panel);">
+              <div id="spbOk" style="position:absolute; left:0; top:0; height:100%; background:rgba(80,180,90,0.75); width:0;"></div>
+              <div id="spbFail" style="position:absolute; top:0; height:100%; background:rgba(210,70,60,0.75); width:0;"></div>
+            </div>
+            <div class="num muted" id="slowMonitorLast" style="font-size:10px; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></div>
+          </div>
+          <div class="lockednote" style="margin-bottom:6px;">клик по заголовку — сортировка · перетаскивание заголовка — порядок колонок · правый клик по заголовку — состав колонок · правый клик по списку — фильтры · двойной клик по строке — отчёт с кривой эквити</div>
+          <div class="tablewrap" style="height:320px; min-height:120px; max-height:80vh; resize:vertical; overflow:auto;" title="потяните за правый нижний угол, чтобы изменить высоту таблицы">
+            <table id="monitorTable">
+              <thead id="monitorTableHead"></thead>
+              <tbody id="monitorTableBody"></tbody>
+            </table>
+          </div>
+          <div style="margin-top:10px;">
+            <div style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.03em; margin-bottom:4px;">карта grid_step × take_profit (цвет = equity RecF)</div>
+            <div id="monitorHeatmap"></div>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border); align-items:center; justify-content:space-between;">
+          <div class="muted num" id="launchStatus" style="font-size:12px;"></div>
+          <div class="row">
+            <button class="btn" id="launchBtn">Запустить (campaign в очередь)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. TASK QUEUE -->
+    <section class="win" data-title="Очередь задач" style="left:1384px; top:24px; width:520px; height:340px; min-width:380px; min-height:180px;">
+      <div class="titlebar">
+        <span class="dot"></span><span class="ttl">Очередь задач</span>
+        <button class="ico" data-action="min" title="Свернуть">–</button>
+        <button class="ico" data-action="max" title="Развернуть">□</button>
+        <button class="ico" data-action="close" title="Закрыть">✕</button>
+      </div>
+      <div class="win-body">
+        <div class="tablewrap">
+        <table id="queueTable">
+          <thead><tr>
+            <th data-key="type" data-type="text">Задача</th>
+            <th data-key="priority" data-type="num">Приор.</th>
+            <th data-key="state" data-type="text">Статус</th>
+            <th data-key="machine" data-type="text">Машина</th>
+            <th></th>
+          </tr></thead>
+          <tbody id="queueTableBody">
+            <tr><td colspan="5" class="muted">загрузка…</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. BASKETS -->
+    <section class="win" data-title="Корзины" style="left:1384px; top:392px; width:520px; height:420px; min-width:340px; min-height:260px;">
+      <div class="titlebar">
+        <span class="dot"></span><span class="ttl">Корзины</span>
+        <button class="ico" data-action="min" title="Свернуть">–</button>
+        <button class="ico" data-action="max" title="Развернуть">□</button>
+        <button class="ico" data-action="close" title="Закрыть">✕</button>
+      </div>
+      <div class="win-body">
+        <div class="lockednote" style="margin-bottom:6px;">корзины создаются в Картотеке — отметьте карточки галочками, «+ Создать корзину из отмеченных»</div>
+        <div class="setlist" id="basketList">
+          <div class="setrow muted">загрузка…</div>
+        </div>
+        <div id="basketDetail" style="margin-top:12px;">
+          <div class="muted" style="font-size:12px;">выберите корзину выше</div>
+        </div>
+        <div class="row" style="margin-top:12px;">
+          <button class="btn renamable" contenteditable="false" id="basketAnalyzeBtn" disabled>Найти паршивую овцу</button>
+          <button class="btn renamable" contenteditable="false" id="basketReoptBtn" disabled>Дооптимизировать</button>
+        </div>
+        <div class="muted" id="basketActionStatus" style="margin-top:6px; font-size:11px;"></div>
+      </div>
+    </section>
+
+    <!-- 5b. TICK MANAGER (docs/TICK_MANAGER_SPEC.md, 2026-07-19) -->
+    <section class="win" data-title="Менеджер тиков" style="left:840px; top:568px; width:680px; height:480px; min-width:460px; min-height:300px;">
+      <div class="titlebar">
+        <span class="dot"></span><span class="ttl">Менеджер тиков</span>
+        <button class="ico" data-action="min" title="Свернуть">–</button>
+        <button class="ico" data-action="max" title="Развернуть">□</button>
+        <button class="ico" data-action="close" title="Закрыть">✕</button>
+      </div>
+      <div class="win-body">
+        <div class="row" style="margin-bottom:8px; align-items:center; gap:10px;">
+          <span class="muted" style="font-size:12px;">Брокер: <b id="tickmanBroker">…</b></span>
+          <label class="check" style="margin-left:auto; font-size:11px; display:inline-flex; align-items:center; gap:4px; overflow:visible;" title="Начальная дата для кнопки «⤓ история» в строке пары — докачать тики с более раннего старта (у брокера реальные тики с 2022, часть баз начинается с 2025)">история с:
+            <input type="date" id="tickmanBackfillFrom" value="2022-01-01"
+                   style="width:140px; height:22px; padding:1px 4px; box-sizing:border-box; line-height:normal; vertical-align:middle;">
+          </label>
+          <label class="check" style="font-size:11px;"><input type="checkbox" id="tickmanWatcher">фоновый надзор</label>
+          <span class="muted" style="font-size:11px;">стандарт свежести: <span id="tickmanFreshDays">21</span> дн</span>
+        </div>
+        <div id="tickmanList"><div class="muted">загрузка…</div></div>
+      </div>
+    </section>
+
+    <!-- 6. REPORT -->
+    <section class="win" data-title="Отчёт" style="left:566px; top:568px; width:620px; height:560px; min-width:420px; min-height:360px;">
+      <div class="titlebar">
+        <span class="dot"></span><span class="ttl" id="reportTitle">Отчёт</span>
+        <button class="ico" data-action="min" title="Свернуть">–</button>
+        <button class="ico" data-action="max" title="Развернуть">□</button>
+        <button class="ico" data-action="close" title="Закрыть">✕</button>
+      </div>
+      <div class="win-body" style="display:flex; flex-direction:column; height:100%;">
+        <div class="row" style="justify-content:space-between; align-items:center;">
+          <span class="num muted" id="reportMeta">откройте карточку в Картотеке («Открыть»)</span>
+          <span class="badge" id="reportCompat">н/д</span>
+        </div>
+        <div class="metrics" id="reportMetrics">
+          <div class="metric"><div class="k">Net Profit</div><div class="v">—</div></div>
+          <div class="metric"><div class="k">Recovery F.</div><div class="v">—</div></div>
+          <div class="metric"><div class="k">Просадка</div><div class="v">—</div></div>
+          <div class="metric"><div class="k">Сделок</div><div class="v">—</div></div>
+        </div>
+        <div class="row" style="margin:8px 0; gap:6px;">
+          <button class="btn sm primary" id="reportKindBalance" data-kind="balance">Баланс</button>
+          <button class="btn sm" id="reportKindEquity" data-kind="equity">Эквити</button>
+        </div>
+        <div id="reportChartContainer" style="flex:1; min-height:140px;"></div>
+        <div style="margin-top:10px;">
+          <div style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.03em; margin-bottom:4px;">Сделки (циклы)</div>
+          <div class="tablewrap" style="max-height:200px; overflow:auto;">
+            <table id="reportTradesTable"><thead id="reportTradesHead"></thead><tbody id="reportTradesBody"></tbody></table>
+          </div>
+        </div>
+        <div class="row" style="margin-top:12px;">
+          <button class="btn renamable" contenteditable="false">PDF</button>
+          <button class="btn renamable" contenteditable="false">HTML</button>
+          <button class="btn primary" id="reportVerifyBtn">Проверить в MT5</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. SCENARIOS + NOTES -->
+    <section class="win" data-title="Сценарии и заметки" style="left:24px; top:1060px; width:560px; height:400px; min-width:380px; min-height:260px;">
+      <div class="titlebar">
+        <span class="dot"></span><span class="ttl">Сценарии и заметки</span>
+        <button class="ico" data-action="min" title="Свернуть">–</button>
+        <button class="ico" data-action="max" title="Развернуть">□</button>
+        <button class="ico" data-action="close" title="Закрыть">✕</button>
+      </div>
+      <div class="win-body">
+        <div class="tabs">
+          <div class="tab active" data-tab="sc-list">Сценарии</div>
+          <div class="tab" data-tab="sc-notes">Заметки</div>
+        </div>
+        <div class="tabpane active" data-pane="sc-list">
+          <div class="setlist" id="scenarioList">
+            <div class="setrow muted">загрузка…</div>
+          </div>
+          <div class="row" style="margin-top:10px; gap:6px;">
+            <input id="newScenarioTitle" placeholder="название сценария" style="flex:1; font-family:var(--font-ui); font-size:12.5px; background:var(--panel); border:1px solid var(--border-strong); border-radius:var(--radius); padding:5px 7px; color:var(--text);">
+            <input id="newScenarioSymbol" placeholder="EURUSD" style="width:90px; font-family:var(--font-ui); font-size:12.5px; background:var(--panel); border:1px solid var(--border-strong); border-radius:var(--radius); padding:5px 7px; color:var(--text);">
+            <button class="btn sm primary" id="newScenarioBtn">+ Сценарий</button>
+          </div>
+          <div class="lockednote" style="margin-top:8px;">«Запросить у агента сценариев» (U6) ещё не реализовано — сценарий создаётся вручную по текущему фильтру Картотеки (тикер/окно)</div>
+        </div>
+        <div class="tabpane" data-pane="sc-notes">
+          <div class="row" style="gap:6px; margin-bottom:8px;">
+            <input id="notesRunId" placeholder="run_id карточки" style="flex:1; font-family:var(--font-mono); font-size:12px; background:var(--panel); border:1px solid var(--border-strong); border-radius:var(--radius); padding:5px 7px; color:var(--text);">
+            <button class="btn sm" id="notesLoadBtn">Открыть</button>
+          </div>
+          <textarea id="notesText" style="width:100%; height:120px; font-family:var(--font-ui); font-size:12.5px; background:var(--panel-alt); border:1px solid var(--border); border-radius:7px; padding:8px; color:var(--text);" placeholder="заметка появится после «Открыть»"></textarea>
+          <div class="row" style="margin-top:6px; justify-content:space-between; align-items:center;">
+            <div class="lockednote">хранится локально (notes.json) · видно только вам</div>
+            <button class="btn sm" id="notesSaveBtn">Сохранить</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. MT5 VERIFY -->
+    <section class="win" data-title="Верификация результата в MT5" style="left:610px; top:1060px; width:560px; height:520px; min-width:420px; min-height:340px;">
+      <div class="titlebar">
+        <span class="dot"></span><span class="ttl">Верификация результата в MT5</span>
+        <button class="ico" data-action="min" title="Свернуть">–</button>
+        <button class="ico" data-action="max" title="Развернуть">□</button>
+        <button class="ico" data-action="close" title="Закрыть">✕</button>
+      </div>
+      <div class="win-body" style="display:flex; flex-direction:column; height:100%;">
+        <div class="grid2">
+          <div class="field"><label>run_id</label><input id="verifyRunId" placeholder="из Отчёта или Картотеки"></div>
+          <div class="field"><label>Советник</label><input id="verifyEaName" value="Setka_v1.43"></div>
+        </div>
+        <div class="field" style="margin-top:8px;">
+          <label>Путь к тестеру</label>
+          <div class="row" style="gap:6px;">
+            <input id="verifyTesterPath" placeholder="<MT5_TESTER_HOME>" style="flex:1;">
+            <button class="btn sm" id="verifyBrowseBtn" type="button">Обзор…</button>
+          </div>
+        </div>
+        <div class="notice" style="margin-top:10px;">
+          <span>⚠</span>
+          <span><b>Не сворачивайте</b> окно терминала (кнопку «_» не нажимайте) — это остановит проверку. Переключаться на другие окна можно свободно. Дождитесь сообщения о завершении.</span>
+        </div>
+        <div class="row" style="margin-top:10px; align-items:center; gap:10px;">
+          <button class="btn primary" id="verifyRunBtn">Запустить проверку</button>
+          <span class="muted" id="verifyStatus"></span>
+        </div>
+        <div id="verifyReport" style="margin-top:10px; flex:1; overflow:auto;"></div>
+      </div>
+    </section>
+
+    <!-- 9. INFORMER -->
+    <section class="win" data-title="Информер" style="left:1650px; top:392px; width:300px; height:640px; min-width:240px; min-height:260px;">
+      <div class="titlebar">
+        <span class="dot"></span><span class="ttl">Информер</span>
+        <button class="ico" data-action="min" title="Свернуть">–</button>
+        <button class="ico" data-action="max" title="Развернуть">□</button>
+        <button class="ico" data-action="close" title="Закрыть">✕</button>
+      </div>
+      <div class="win-body">
+        <div class="lockednote" style="margin-bottom:8px;">какие показатели отображать:</div>
+        <div class="row" style="flex-direction:column; gap:5px; margin-bottom:10px;">
+          <label class="check"><input type="checkbox" class="informer-toggle" data-tile="catalog" checked>Картотека</label>
+          <label class="check"><input type="checkbox" class="informer-toggle" data-tile="redocean" checked>Red ocean</label>
+          <label class="check"><input type="checkbox" class="informer-toggle" data-tile="stale" checked>Требуют дополнения</label>
+          <label class="check"><input type="checkbox" class="informer-toggle" data-tile="queue" checked>Оптимизации</label>
+          <label class="check"><input type="checkbox" class="informer-toggle" data-tile="personal" checked>Личные прогоны</label>
+        </div>
+        <div id="informerBody" class="muted">загрузка…</div>
+        <div id="informerPersonalSection" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border);">
+          <div class="row" style="align-items:center; justify-content:space-between; margin-bottom:6px;">
+            <span class="muted" style="font-size:11px; text-transform:uppercase; letter-spacing:.03em;">Личные прогоны</span>
+          </div>
+          <div id="informerPersonalList" class="muted" style="font-size:11.5px; max-height:160px; overflow:auto;">—</div>
+          <button class="btn sm" id="completeCardsBtn" type="button" style="margin-top:8px; width:100%;">Сделать проходы завершенными и отправить в картотеку</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10. COMMUNITY (phase 2, locked) -->
+    <section class="win locked-win" data-title="Комьюнити" style="left:1120px; top:840px; width:520px; height:340px; min-width:360px; min-height:220px;">
+      <div class="titlebar">
+        <span class="dot"></span><span class="ttl">Комьюнити</span>
+        <button class="ico" data-action="min" title="Свернуть">–</button>
+        <button class="ico" data-action="max" title="Развернуть">□</button>
+        <button class="ico" data-action="close" title="Закрыть">✕</button>
+      </div>
+      <div class="win-body">
+        <span class="badge phase2">фаза 2 · после базового тестера</span>
+        <div class="tabs" style="margin-top:10px;">
+          <div class="tab active">Гипотезы</div>
+          <div class="tab">Чат</div>
+          <div class="tab">Рейтинг</div>
+        </div>
+        <div class="muted" style="font-size:12.5px;">список открытых гипотез, голоса участников, статус прогонов — появится после того, как одиночный тестер будет готов.</div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script src="winchrome.js"></script>
+<script src="chart.js"></script>
+<script src="app.js"></script>

@@ -1,7 +1,0 @@
-* text=auto eol=lf
-*.set -text
-*.mqh text=auto eol=lf
-framework/common/error.mqh -text
-framework/localization/ru_ru.mqh -text
-logic/defines.mqh -text
-logic/scheduler.mqh -text

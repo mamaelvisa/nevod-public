@@ -1285,6 +1285,16 @@ def per_side_ignored_levers(cfg, base_by_side: dict, sides) -> list[str]:
         if age > 0:
             ea_side = "buy" if side_name == "long" else "sell"
             ignored.append(f"close_basket_at_age_hours_base_{ea_side}={age:g}")
+        # T-693 S3: the lot-stress switch reads the COMBINED cross-side drawdown,
+        # which only the interleaved prelude evaluates - the per-side route would
+        # carry the lever silently inert (T-477's own mechanism).
+        s3_pct = getattr(base_by_side[side_name], "dd_lot_stress_percent", 0.0) or 0.0
+        if s3_pct > 0:
+            ignored.append(f"account_dd_lot_stress_percent={s3_pct:g}")
+        # the take-side sibling: the same combined-drawdown refusal.
+        t3_pct = getattr(base_by_side[side_name], "dd_take_stress_percent", 0.0) or 0.0
+        if t3_pct > 0:
+            ignored.append(f"account_dd_take_stress_percent={t3_pct:g}")
     return ignored
 
 

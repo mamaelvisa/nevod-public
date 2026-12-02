@@ -2687,8 +2687,37 @@ def optimize(
                             f"hourly_curves нет при {metrics.get('trades')} "
                             f"сделках. Код воркера устарел?")
                 return
-            study.tell(trial, _objective_tuple(metrics, objectives)
-                       if objectives else single_objective(metrics))
+            vals = (_objective_tuple(metrics, objectives)
+                    if objectives else single_objective(metrics))
+            study.tell(trial, vals)
+            # T-678: the per-trial objective ledger - ONE place for the local and the
+            # remote trials (this is the single chokepoint both paths pass), so the null
+            # plank reads the SAME metric the lever verdicts use (income / so50 floor).
+            try:
+                from python_bridge.objective import floor_of
+                _floor_so50 = float(floor_of(metrics)[0].floor)
+            except Exception:               # noqa: BLE001 - the ledger is best-effort
+                _floor_so50 = None
+            _ipf = float(vals) if not isinstance(vals, (tuple, list)) else None
+            _row = {"run_id": run_id, "where": where,
+                    "objectives": list(objectives) or [objective_name],
+                    "values": (list(vals) if isinstance(vals, (tuple, list))
+                               else [float(vals)]),
+                    "income_per_floor": _ipf, "floor_so50": _floor_so50,
+                    "income": float(metrics.get("net_profit_liquidation") or 0.0),
+                    "trades": int(metrics.get("trades") or 0)}
+            try:
+                with open(os.path.join(catalog_dir, "_trial_objectives.jsonl"),
+                          "a", encoding="utf-8") as _f:
+                    _f.write(json.dumps(_row, ensure_ascii=False) + "\n")
+            except OSError as e:
+                _log(f"[continuous] T-678 ledger write failed: {e!r}")
+            print("[trial] income_per_floor="
+                  + (f"{_ipf:.6f}" if _ipf is not None else "n/a")
+                  + (f" floor_so50={_floor_so50:.2f}"
+                     if _floor_so50 is not None else "")
+                  + f" income={_row['income']} trades={_row['trades']} "
+                  + f"run_id={run_id} where={where}", flush=True)
             catalog.add_test_result(run_id, engine="python", period=period, metrics=metrics,
                                      warnings=payload.get("warnings"),
                                      deposit=deposit, ledger_sweep=use_ledger_sweep)

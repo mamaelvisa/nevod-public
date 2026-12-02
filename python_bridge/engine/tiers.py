@@ -48,8 +48,9 @@ def tp_type_for(s: EngineSettings, order_count: int) -> str:
     return "tp_level_without_loss" if is_lvl3 else s.tp_type
 
 
-def tp_pips(s: EngineSettings, order_count: int) -> int:
-    """Port of calc_take_profit::get_pips()."""
+def tp_pips(s: EngineSettings, order_count: int, corr_mult: float = 1.0) -> int:
+    """Port of calc_take_profit::get_pips(). corr_mult (T-693 S3 take-side) multiplies the
+    tier corr terms - 1.0 = neutral, bit for bit."""
     is_lvl1 = s.take_proffit_level1 != 0 and order_count >= s.take_proffit_level1
     is_lvl2 = s.take_proffit_level2 != 0 and order_count >= s.take_proffit_level2
     is_lvl3 = s.take_proffit_level3 != 0 and order_count >= s.take_proffit_level3
@@ -59,10 +60,11 @@ def tp_pips(s: EngineSettings, order_count: int) -> int:
     elif is_lvl2:
         lvl1_count = s.take_proffit_level2 - 1
         lvl2_count = order_count - lvl1_count
-        result = tp_pips(s, lvl1_count)
-        result += lvl2_count * s.take_proffit_level2_corr
+        result = tp_pips(s, lvl1_count, corr_mult)
+        result += lvl2_count * s.take_proffit_level2_corr * corr_mult
     elif is_lvl1:
-        take_profit_factor = s.take_proffit_level1_corr * (order_count + 1 - s.take_proffit_level1)
+        take_profit_factor = (s.take_proffit_level1_corr * corr_mult
+                              * (order_count + 1 - s.take_proffit_level1))
         result = s.take_proffit + take_profit_factor
     else:
         result = s.take_proffit
@@ -70,12 +72,13 @@ def tp_pips(s: EngineSettings, order_count: int) -> int:
     return result
 
 
-def _tiers(s: EngineSettings) -> LotTierSettings:
+def _tiers(s: EngineSettings, level2_corr_mult: float = 1.0) -> LotTierSettings:
     return LotTierSettings(
         multi_lots_level1=s.multi_lots_level1,
         multi_lots_factor=s.multi_lots_factor,
         multi_lots_level2=s.multi_lots_level2,
         multi_lots_level2_corr=s.multi_lots_level2_corr,
+        level2_corr_mult=level2_corr_mult,
         multi_lots_level3=s.multi_lots_level3,
         multi_lots_level3_corr=s.multi_lots_level3_corr,
         mult4=s.mult4,
@@ -84,14 +87,14 @@ def _tiers(s: EngineSettings) -> LotTierSettings:
     )
 
 
-def lot_factor(s: EngineSettings, lvl: int) -> float:
+def lot_factor(s: EngineSettings, lvl: int, level2_corr_mult: float = 1.0) -> float:
     """Port of calc_lot::get_factor() - the raw per-level tier value. NOT
     what actually determines lot(lvl)/base_lot for the EA's default
     mult_type - use lot_multiplier() for that."""
-    return _lot_factor(_tiers(s), lvl)
+    return _lot_factor(_tiers(s, level2_corr_mult), lvl)
 
 
-def lot_multiplier(s: EngineSettings, lvl: int) -> float:
+def lot_multiplier(s: EngineSettings, lvl: int, level2_corr_mult: float = 1.0) -> float:
     """lot(lvl) / base_lot - port of calc_lot::get()'s dispatch between
     get_by_last_order() (mult_type == "last_order", the EA's default -
     compounds lot_factor() across every level from 2 up to lvl) and
@@ -99,4 +102,4 @@ def lot_multiplier(s: EngineSettings, lvl: int) -> float:
     cumulative_lot_multiplier() docstring for why this distinction matters -
     conflating the two silently under-estimates lot size at any lvl > 2 for
     the default mult_type."""
-    return _cumulative_lot_multiplier(_tiers(s), lvl, s.mult_type)
+    return _cumulative_lot_multiplier(_tiers(s, level2_corr_mult), lvl, s.mult_type)

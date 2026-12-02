@@ -966,8 +966,11 @@ def current_band_epoch() -> dict:
 # Symbol-agnostic ladder bands (level indices / the level2 multiplier
 # correction are knee counts and coefficients, not pips). Same community-set
 # scan: MultStart FX 0-13 med 3 / XAU 2-10 med 2; MultLevel2 max 14;
-# MultCorr med 0.01 / p75 0.03 (negatives exist in the wild but are
-# excluded from the SEARCH space - risk discipline; see validate()).
+# MultCorr med 0.01 / p75 0.03 (negatives exist in the wild; the band was
+# one-sided 0.0..0.05 - the NEGATIVE half added 27.11 per the operator's
+# wall-removal order (the falling lot slope, the third tier axis; the engine
+# accepts negatives, the T-687 falling take went by hand for the same band
+# reason on its own axis).
 # mult_start_base floor raised 0->2 (2026-07-16, task #61's live EA probe):
 # a real release5.ex5 pass with B_MultStart=0 refused to init at all ("must
 # be > 1 и <= MaxOpenOrders" - the EA's own OnInit error) - 0 or 1 would
@@ -978,7 +981,7 @@ LADDER_BANDS: dict[str, tuple] = {
     "mult_start_base": (2, 8),
     "grid_level2_start_base": (0, 15),
     "multi_lots_level2_start_base": (0, 14),
-    "multi_lots_level2_corr_base": (0.0, 0.05),
+    "multi_lots_level2_corr_base": (-0.05, 0.05),
 }
 
 
@@ -1066,6 +1069,10 @@ STATIC_OFF_LEVERS = {
     "reopen_after_depth_close_steps": 0.0,
     "take_profit_decay_after_hours": 0.0,       # T-134, nevod-only
     "take_profit_decay_frac": 0.0,
+    "dd_lot_stress_percent": 0.0,               # T-693 S3, nevod-only
+    "dd_lot_stress_factor": 1.0,                # T-693 S3, neutral 1.0
+    "dd_take_stress_percent": 0.0,              # T-693 S3 take-side, nevod-only
+    "dd_take_stress_factor": 1.0,               # T-693 S3 take-side, neutral 1.0
     "close_basket_at_floating_money": 0.0,      # T-151, nevod-only
     # T-362, nevod-only: the real EA has no age trigger at all, so a
     # run claiming identity with a .set dispatch must not carry one.
@@ -1621,6 +1628,12 @@ class SupervisorConfig:
     guard_close_all_by_drawdown_stop_trade: bool = False
     guard_bite_by_drawdown_percent: float = 0.0
     guard_bite_interval_sec: int = 90
+    # T-693 S3 (nevod-only, global): the account-stress lot-slope switch.
+    account_dd_lot_stress_percent: float = 0.0     # 0 = off
+    account_dd_lot_stress_factor: float = 1.0      # 1.0 = neutral
+    # T-693 S3 take-side (nevod-only, global): the account-stress take gate.
+    account_dd_take_stress_percent: float = 0.0     # 0 = off; the threshold of the JOINT drawdown
+    account_dd_take_stress_factor: float = 1.0      # 1.0 = neutral; multiplies the falling take corr under the stress
 
     poll_interval_sec: int = 5
     ttl_sec: int = 30   # keep this a good multiple of poll_interval_sec
@@ -1759,6 +1772,10 @@ class SupervisorConfig:
             "trade_pauses": self.trade_pauses,
             "new_position_pauses": self.new_position_pauses,
             "riskoff_windows": self.riskoff_windows,         # T-514, nevod-only
+            "dd_lot_stress_percent": self.account_dd_lot_stress_percent,  # T-693 S3
+            "dd_lot_stress_factor": self.account_dd_lot_stress_factor,    # T-693 S3
+            "dd_take_stress_percent": self.account_dd_take_stress_percent,  # T-693 S3 take
+            "dd_take_stress_factor": self.account_dd_take_stress_factor,    # T-693 S3 take
             "trade_start_day": self.trade_start_day,
             "trade_start_hour": self.trade_start_hour,
             "trade_start_minute": self.trade_start_minute,
@@ -2419,6 +2436,37 @@ class SupervisorConfig:
             problems.append(
                 f"guard_bite_interval_sec must be 0 (disabled) or >= 30, got {self.guard_bite_interval_sec}"
             )
+
+        # T-693 S3: the account-stress lot-slope switch (nevod-only). A HALF-SET
+        # config is a silent no-op (the T-514 lesson): a factor off 1.0 without a
+        # percent never fires; a percent without the factor changes nothing.
+        s3_pct = self.account_dd_lot_stress_percent
+        s3_f = self.account_dd_lot_stress_factor
+        if not (0.0 <= s3_pct <= 100.0):
+            problems.append(
+                f"account_dd_lot_stress_percent must be 0..100, got {s3_pct}")
+        if s3_f < 0:
+            problems.append(
+                f"account_dd_lot_stress_factor must be >= 0, got {s3_f}")
+        if (s3_pct > 0) != (s3_f != 1.0):
+            problems.append(
+                f"account_dd_lot_stress_percent ({s3_pct}) and "
+                f"account_dd_lot_stress_factor ({s3_f}) must be set together "
+                f"(percent > 0 with factor != 1.0) - a half-set is a silent no-op")
+        # the take-side sibling (T-693 note_1130s3take): the same half-set rule.
+        t3_pct = self.account_dd_take_stress_percent
+        t3_f = self.account_dd_take_stress_factor
+        if not (0.0 <= t3_pct <= 100.0):
+            problems.append(
+                f"account_dd_take_stress_percent must be 0..100, got {t3_pct}")
+        if t3_f < 0:
+            problems.append(
+                f"account_dd_take_stress_factor must be >= 0, got {t3_f}")
+        if (t3_pct > 0) != (t3_f != 1.0):
+            problems.append(
+                f"account_dd_take_stress_percent ({t3_pct}) and "
+                f"account_dd_take_stress_factor ({t3_f}) must be set together "
+                f"(percent > 0 with factor != 1.0) - a half-set is a silent no-op")
 
         # T-514: selective risk-off (nevod-only). A HALF-SET config is a silent
         # no-op - a gate with no threshold, or a threshold with no gate, never

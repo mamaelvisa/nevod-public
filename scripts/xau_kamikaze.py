@@ -63,6 +63,10 @@ BASE_CARD = None
 # PAUSE_HOURS shifts the next epoch's start by that many hours past the
 # stop-out mark (0 = old behaviour, the control arm). Key tag _ph<H>.
 PAUSE_HOURS = 0
+# T-697 P3: the money machine of the epochs. "sweep" = the in-run sweep (the
+# historic kamikaze default); "withdraw" = the ordinary balance inside the run,
+# the piggy counted post-hoc over the merged cycles (the t457 re-judgement).
+LEDGER_MODE = "sweep"
 # T-199 (02.09, вопрос оператора «только мульт крутим?»): три оси, которые
 # были зафиксированы молча и каждая по своей причине.
 #   STEP_SCALE - множитель к ШАГУ чемпиона (per-side, асимметрия сохраняется).
@@ -339,13 +343,23 @@ def epochs_for_config(cfg_over: dict, deposit: float = DEPOSIT,
                 sc, lc = run_interleaved_fast(se, le, ticks, account_guards=guards,
                                               deposit=deposit,
                                               stop_out_level_percent=50.0,
-                                              ledger_sweep=True)
+                                              ledger_sweep=(LEDGER_MODE == "sweep"))
                 so = se.stopped_out_at
                 if so is not None or hi >= hi_s:
                     break
                 sl *= 2  # survived the slice - rerun the epoch on a longer one
-            banked = float(se.ledger_withdrawn)
-            active = float(se.ledger_active_balance)
+            if LEDGER_MODE == "sweep":
+                banked = float(se.ledger_withdrawn)
+                active = float(se.ledger_active_balance)
+            else:
+                # T-697 P3: the piggy counted post-hoc over the merged cycles
+                # (the t457 recipe - the same rule as t268's tp mode)
+                from python_bridge.engine.ledger import run_withdrawal
+                merged = sorted((list(sc) + list(lc)),
+                                key=lambda c: c.close_time)
+                steps = run_withdrawal(merged, deposit)
+                banked = float(steps[-1].withdrawn_profit)
+                active = float(deposit + se.realized_total + le.realized_total)
             # T15 (идея пользователя 05.08): траектория просадки эпохи -
             # нужна, чтобы построить P(слив | достигнутая просадка) и
             # выяснить, СУЩЕСТВУЕТ ли точка невозврата. Берём combined
@@ -708,7 +722,7 @@ def hours_report() -> None:
 def main() -> None:
     global DATE_FROM, DATE_TO, DEPOSITS, STEPS, MULTS, TPS, DD_TELEMETRY
     global SYMBOL, CATALOG, BASE_CARD, PAUSE_HOURS, STEP_SCALE, LOTS
-    global MULT_START, MULT_STOP, TP_SCALE, MAX_LOT
+    global MULT_START, MULT_STOP, TP_SCALE, MAX_LOT, LEDGER_MODE
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--symbol", default=None,
                     help="T-199: FX symbol instead of XAUUSD; cards go to "
@@ -724,6 +738,9 @@ def main() -> None:
     ap.add_argument("--pause-hours", type=float, default=0.0,
                     help="T-199 stage 2: hours to wait after a stop-out "
                          "before the next buy-in enters (0 = next tick)")
+    ap.add_argument("--ledger-mode", choices=("sweep", "withdraw"), default="sweep",
+                    help="T-697 P3: the epochs' money machine (sweep = the historic "
+                         "default; withdraw = the ordinary balance, the piggy post-hoc)")
     ap.add_argument("--step-scale", type=float, default=None,
                     help="T-199: множитель к ШАГУ чемпиона (0.5 = вдвое "
                          "плотнее, 2 = вдвое шире); асимметрия сторон "
@@ -800,6 +817,7 @@ def main() -> None:
     if args.date_to:
         DATE_TO = datetime.fromisoformat(args.date_to)
     PAUSE_HOURS = float(args.pause_hours or 0.0)
+    LEDGER_MODE = args.ledger_mode or "sweep"
     STEP_SCALE = args.step_scale
     LOTS = float(args.lots or 0.01)
     MULT_START = args.mult_start

@@ -8,6 +8,8 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-lightgrey)
+![License](https://img.shields.io/badge/License-GPL--3.0-blue)
+![CI](https://github.com/mamaelvisa/nevod-public/actions/workflows/ci.yml/badge.svg)
 ![Status](https://img.shields.io/badge/Status-active%20research-green)
 
 ---
@@ -56,6 +58,20 @@ So the core was ported to Python and verified until it stopped being the
 variable in the experiment.
 
 ## Verified fidelity
+
+Two kinds of claims live here, and they are not the same thing:
+
+- **Historical, reproducible by us only**: the parity with the real MT5
+  tester below was measured in July 2026 on a tick corpus (tick_cache) that
+  stays in the private workspace. The full verification report is in the
+  repository - [CORE_VERIFICATION_REPORT.md](CORE_VERIFICATION_REPORT.md) -
+  but a third party cannot re-run that comparison without an MT5 terminal
+  and the corpus.
+- **Reproducible by anyone**: `scripts/demo_verification.py` generates a
+  deterministic synthetic tape (no data files, no MT5) and runs it through
+  BOTH engines - the reference port and the fast event-driven engine - and
+  checks the seven metrics bit-exact, twice, for a stable verdict. This is
+  the determinism gate in miniature, and it is what CI runs on every push.
 
 | Claim | Measurement |
 |---|---|
@@ -197,6 +213,36 @@ docs/            plan, findings registry, journal, task registry, reports
 tests/           unit + self-tests for every lab instrument
 ```
 
+## What is NOT in this mirror
+
+The public repository is an export of a private research workspace, and it
+is deliberately missing:
+
+- **the tick corpus and the result catalogs** (tick_cache/, run_catalog/) -
+  broker tick data and tens of thousands of sealed result cards stay
+  private; the lab's tests detect "data absent" and skip such cases instead
+  of failing (see tests/conftest.py, incident T-174);
+- **the operational layer** - farm admission scripts, the assistant alert
+  channel (a no-op stub keeps imports working), live-bot maintenance tools
+  and the internal registries (findings, task registry, journal, operator
+  manual) stay in the private workspace;
+- **tests that cannot run without the private corpus or the operational
+  machines** - they are excluded from the mirror; every test that IS
+  published runs green (or self-skips on absent data) in CI;
+- **the community set library** - only the sets quoted in the published
+  canon digest are included.
+
+Everything in this repository passes a sanitize audit: private IPs, account
+logins, machine names and local paths are neutralized by the export script;
+the audit fails the build on any leftover marker.
+
+## Repository history
+
+The project has been developed since 2026-07 in a private working tree
+(3700+ commits). This public mirror started on 2026-11-26 as a sanitized
+export, which is why the public history is short. New findings land here
+through the same export path.
+
 ## Getting started
 
 ### Requirements
@@ -221,6 +267,9 @@ pip install numpy pandas pyarrow optuna psutil scipy
 ### First steps
 
 ```bash
+# core verification demo: synthetic tape, both engines, bit-exact (no data needed)
+python -X utf8 scripts/demo_verification.py
+
 # live briefing: open tasks, what is running, farm budget, health
 python -X utf8 scripts/session_start.py
 
@@ -301,7 +350,9 @@ negative answer becomes the project's result (see docs/PLAN.md).
 
 ## License
 
-The original EA (Setka) is freeware, and its authors published the sources of
-an older version - the reference sources under `logic/` and `framework/` and
-their Python port are included legitimately. The project's own code has no
-license chosen yet: ask the author before reusing.
+The whole repository is licensed under the **GNU General Public License
+v3.0** (see [LICENSE](LICENSE)). The vendor MQL5 framework under
+`framework/` (InGrid, 2017) carries its own GPLv3 notice
+(`framework/LICENSE`), which is compatible; the EA sources are freeware
+whose authors published the sources of an older version. Contributions are
+accepted under the same license.

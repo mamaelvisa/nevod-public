@@ -20,6 +20,7 @@ class LotTierSettings:
     multi_lots_factor: float = 1.4  # S_Mult / B_Mult default
     multi_lots_level2: int = 11
     multi_lots_level2_corr: float = 0.02
+    level2_corr_mult: float = 1.0    # T-693 S3: the account-stress multiplier (1.0 = neutral)
     multi_lots_level3: int = 0      # 0 = disabled
     multi_lots_level3_corr: float = 0.0
     mult4: int = 0                  # 0 = disabled
@@ -88,7 +89,7 @@ def lot_factor(s: LotTierSettings, lvl: int) -> float:
     elif _is_lvl2(s, lvl):
         result = lot_factor(s, lvl - (lvl - s.multi_lots_level2 + 1))
         count = lvl + 1 - s.multi_lots_level2
-        result += count * s.multi_lots_level2_corr
+        result += count * s.multi_lots_level2_corr * s.level2_corr_mult
     elif _is_lvl1(s, lvl):
         result = s.multi_lots_factor
     else:

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nevod Live - управление ботами</title>
+<link rel="stylesheet" href="/live/live.css">
+</head>
+<body>
+<header>
+  <div class="brand">NEVOD <b>LIVE</b></div>
+  <nav id="tabs">
+    <button data-tab="monitor" class="on">Мониторинг</button>
+    <button data-tab="control">Запуск и управление</button>
+    <button data-tab="sets">Выбор сета</button>
+    <button data-tab="log">Журнал</button>
+  </nav>
+  <div class="hdr-right">
+    <span id="clock" class="muted"></span>
+    <label class="chk"><input type="checkbox" id="auto" checked> авто 5 с</label>
+    <button id="refresh">обновить</button>
+  </div>
+</header>
+
+<section id="strip"></section>
+
+<main>
+  <div id="tab-monitor" class="tab">
+    <table id="bots" class="grid"></table>
+    <p class="hint">Клик по имени бота - карточка с настройками, последними исполнениями и журналом. Остановка - это пауза проекта (stop.flag), не убийство процесса: открытые позиции остаются у брокера.</p>
+  </div>
+
+  <div id="tab-control" class="tab hidden">
+    <div class="panel">
+      <h3>Массовые действия</h3>
+      <div class="row">
+        <button class="go" data-act="start-all">Запустить всех включённых</button>
+        <button class="stop" data-act="stop-all">Остановить всех включённых</button>
+        <span class="muted">Старт делает live_recovery.ps1 (он пропускает работающих, остановленных намеренно и упавших в FATAL); подъём 14 ботов занимает около 12 минут.</span>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Выбранные боты</h3>
+      <div class="row">
+        <button class="go" data-act="start-sel">Запустить</button>
+        <button class="stop" data-act="stop-sel">Остановить</button>
+        <button data-act="restart-sel">Перезапустить (один)</button>
+        <label class="chk"><input type="checkbox" id="ackFatal"> FATAL разобран</label>
+        <label class="chk"><input type="checkbox" id="forceFlag"> снять чужой stop.flag</label>
+      </div>
+      <table id="ctl" class="grid"></table>
+    </div>
+    <div class="panel">
+      <h3>Операции</h3>
+      <div id="jobs"></div>
+    </div>
+  </div>
+
+  <div id="tab-sets" class="tab hidden">
+    <div class="panel">
+      <div class="row">
+        <label>Бот <select id="setBot"></select></label>
+        <span id="setCur" class="muted"></span>
+      </div>
+      <table id="cands" class="grid"></table>
+      <div class="row">
+        <label>или путь к карточке <input id="setPath" size="58" placeholder="run_catalog/.../XXX_NA_NA_NA_BS_xxxxxxxx.json.gz"></label>
+      </div>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="keepLots" checked> лот оставить как у бота</label>
+        <label class="chk" title="open_positions и open_first_order - состояние оператора (open_first_order=false это мягкий вывод), а не свойство сета"><input type="checkbox" id="keepSw" checked> переключатели open_first_order оставить как у бота</label>
+        <label class="chk"><input type="checkbox" id="probe"> проба терминала при сборке</label>
+        <button data-sact="preview">Показать отличия</button>
+        <button data-sact="check">Проверка принятия позиций</button>
+        <button data-sact="dry">Только подготовить кандидата</button>
+        <button class="stop" data-sact="apply">Применить и перезапустить бота</button>
+      </div>
+      <p class="hint">Применение: копия конфига, остановка, новая папка состояния, запуск, первое сердцебиение; при сбое откат. У бота с открытыми позициями сначала обязательна проверка принятия (live_swap). Магик и символ не меняются.</p>
+    </div>
+    <div class="panel" id="setOut"></div>
+  </div>
+
+  <div id="tab-log" class="tab hidden">
+    <div class="panel">
+      <div class="row">
+        <label>Бот <select id="logBot"></select></label>
+        <label>Журнал <select id="logKind"><option value="alerts">alerts.log</option><option value="stdout">stdout.log</option><option value="stderr">stderr.log</option></select></label>
+        <label>строк <select id="logN"><option>100</option><option selected>300</option><option>1000</option></select></label>
+        <label>фильтр <input id="logFilter" size="22" placeholder="FATAL|WARN|heartbeat"></label>
+        <label class="chk"><input type="checkbox" id="logFollow" checked> следить</label>
+      </div>
+      <pre id="logView" class="log"></pre>
+    </div>
+  </div>
+</main>
+
+<aside id="drawer" class="drawer hidden"></aside>
+<div id="jobbar" class="jobbar hidden"></div>
+<div id="toast"></div>
+<script src="/live/live.js"></script>
+</body>
+</html>

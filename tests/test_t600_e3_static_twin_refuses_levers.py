@@ -26,15 +26,25 @@ ARMED = {
     "take_profit_decay_frac": 0.5, "close_basket_at_floating_money": -50.0, "close_basket_at_age_hours": 24.0, "partial_exit_close_deepest": 1,
     "partial_exit_at_level": 5, "partial_exit_after_hours": 3.0, "partial_exit_require_both": True, "partial_exit_take_factor": 0.5,
     "riskoff_windows": [["2024-08-05T00:00", "2024-08-06T00:00"]], "riskoff_book_lots": 0.5, "riskoff_keep_lots": 0.1, "noloss_swap_mode": "both",
+    "dd_lot_stress_percent": 5.0, "dd_lot_stress_factor": 2.0,   # T-693 S3, global (the config name differs)
+    "dd_take_stress_percent": 5.0, "dd_take_stress_factor": 2.0,  # T-693 S3 take-side
+    "take_proffit_level_age_hours": 24.0, "take_proffit_level_age_tier": 1,  # T-613 stage A
 }
 CFG_BASE_OF = {eng: base for base, eng in PER_SIDE_STATIC_FIELDS.items()}          # engine field -> config base name (per side: <base>_buy / <base>_sell)
+GLOBAL_CFG_OF = {"dd_lot_stress_percent": "account_dd_lot_stress_percent",
+                 "dd_lot_stress_factor": "account_dd_lot_stress_factor",
+                 "dd_take_stress_percent": "account_dd_take_stress_percent",
+                 "dd_take_stress_factor": "account_dd_take_stress_factor"}
 
 
 def _config_with(**armed):
     """The config-dict fields that arm the given engine levers (BUY side for the per-side ones, the global field as it is)."""
     out = {}
     for eng, v in armed.items():
-        out[("%s_buy" % CFG_BASE_OF[eng]) if eng in CFG_BASE_OF else eng] = v
+        if eng in GLOBAL_CFG_OF:
+            out[GLOBAL_CFG_OF[eng]] = v
+        else:
+            out[("%s_buy" % CFG_BASE_OF[eng]) if eng in CFG_BASE_OF else eng] = v
     return out
 
 

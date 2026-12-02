@@ -217,16 +217,58 @@ def scaleup() -> str:
     return "\n".join(L) + "\n"
 
 
+def surface() -> str:
+    """The zero-engine half of the surface check: over the 504 s3 candidate documents, the share
+    of the deep-knee losses (levels >= 6, profit < 0) that closed YOUNG (age < 24h/120h) - the
+    cycles the age gate could have kept at the flat take. An UPPER-BOUND estimate, named."""
+    L = ["ПРОИСХОЖДЕНИЕ: scripts/t688_portfolio.py --surface; 504 фермовых документа s3 "
+         "(levels + profit + lifetime_hours в cycles_raw); доля глубокого убытка (уровни >= 6, "
+         "убыток), закрывшегося МОЛОДЫМ (возраст < 24ч / < 120ч) - это верхняя оценка того, "
+         "сколько убытка ворота по возрасту могли сберечь (закрытия уже случились под "
+         "безгейтовым ярусом - названо, не скрыто)."]
+    for t_hours in (24, 120):
+        young = tot = 0.0
+        per_leg = {}
+        for sym in M8.LEGS:
+            yl = tl = 0.0
+            for era in M8.ERAS:
+                for path in M8.farm_docs(sym, era):
+                    doc = json.load(gzip.open(path, "rt", encoding="utf-8"))
+                    for c in (doc.get("cycles_raw") or []):
+                        if not isinstance(c, dict):
+                            continue
+                        lv = c.get("levels")
+                        pr = c.get("profit")
+                        h = c.get("lifetime_hours")
+                        if lv is None or pr is None or h is None:
+                            continue
+                        if int(lv) >= 6 and float(pr) < 0:
+                            tl += -float(pr)
+                            if float(h) < t_hours:
+                                yl += -float(pr)
+            per_leg[sym] = (yl, tl)
+            young += yl
+            tot += tl
+        L.append(f"ворота {t_hours}ч: молодой глубокий убыток {young:.0f} из {tot:.0f} "
+                 f"({100.0 * young / tot:.1f}% всего) по ногам: " +
+                 ", ".join(f"{s}:{100.0 * y / t:.0f}%" for s, (y, t) in per_leg.items() if t))
+    return "\n".join(L) + "\n"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="T-688 portfolio view")
     ap.add_argument("--report", metavar="OUT")
     ap.add_argument("--scaleup", action="store_true")
+    ap.add_argument("--surface", action="store_true")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
     if args.self_test:
         return self_test()
     if args.scaleup:
         print(scaleup())
+        return 0
+    if args.surface:
+        print(surface())
         return 0
     text = render()
     print(text)
