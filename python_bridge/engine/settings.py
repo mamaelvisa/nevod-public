@@ -410,6 +410,12 @@ class EngineSettings:
     # terms are multiplied by dd_take_stress_factor. percent <= 0 = off; 1.0 neutral.
     dd_take_stress_percent: float = 0.0
     dd_take_stress_factor: float = 1.0
+    # --- T-693.3 follow-up, THE S3 FLOOR-SIDE FORM (the next iteration after the
+    # corr stress proved invisible - the carrier floors the takes where it acts).
+    # Under the stress the level3 FIX ITSELF is multiplied by the factor (the floor
+    # cuts deeper when the account bleeds - the knob the T-693.3 lesson points at).
+    dd_take_floor_stress_percent: float = 0.0
+    dd_take_floor_stress_factor: float = 1.0
 
     # --- T-351: PARTIAL exit from the basket. NOT AN EA INPUT ---
     # Same nevod-only class as everything above: the real Setka v1.43 closes

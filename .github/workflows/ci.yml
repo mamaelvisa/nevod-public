@@ -16,7 +16,7 @@ jobs:
           python-version: '3.10'
 
       - name: Install dependencies
-        run: pip install numpy pandas pyarrow optuna psutil scipy pytest pytest-timeout MetaTrader5 flask
+        run: pip install numpy pandas pyarrow optuna psutil scipy scikit-learn pytest pytest-timeout MetaTrader5 flask
 
       - name: Core verification demo (synthetic tape, both engines, bit-exact)
         run: python -X utf8 scripts/demo_verification.py

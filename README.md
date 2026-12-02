@@ -250,7 +250,8 @@ through the same export path.
 - Windows 10/11 (developed on Windows; remote workers run on Linux)
 - Python 3.10+ (developed on 3.10.11)
 - Python packages: `numpy`, `pandas`, `pyarrow`, `optuna`, `psutil`, `scipy`,
-  plus `MetaTrader5` (MT5-related tests) and `flask` (the GUI drafts)
+  plus `MetaTrader5` (MT5-related tests), `flask` (the GUI drafts) and
+  `scikit-learn` (one Optuna-importance test)
 - An MT5 terminal (only to export tick history once; everything else runs
   offline from the local cache)
 - ~30 GB free disk space for a multi-year multi-symbol tick cache
